@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<meta charset="UTF-8">
+<title>Merge Two Masks</title>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    padding:20px;
+}
+
+canvas{
+    margin-top:20px;
+    border:1px solid #000;
+    max-width:100%;
+}
+</style>
+
+</head>
+
+<body>
+
+<h2>Merge Two Masks</h2>
+
+<p>Select exactly <b>two</b> mask images.</p>
+
+<input
+    type="file"
+    id="images"
+    multiple
+    accept="image/png,image/jpeg"
+>
+
+<br><br>
+
+<button onclick="mergeMasks()">MERGE MASKS</button>
+
+<button onclick="downloadImage()">DOWNLOAD PNG</button>
+
+<br><br>
+
+<canvas id="canvas"></canvas>
+
+<script>
+
+function loadImage(file){
+
+    return new Promise((resolve,reject)=>{
+
+        const img = new Image();
+
+        img.onload = ()=>resolve(img);
+
+        img.onerror = reject;
+
+        img.src = URL.createObjectURL(file);
+
+    });
+
+}
+
+async function mergeMasks(){
+
+    const input = document.getElementById("images");
+    const files = Array.from(input.files);
+
+    if(files.length !== 2){
+
+        alert("Please select exactly two images.");
+        return;
+
+    }
+
+    const imgs = await Promise.all(files.map(loadImage));
+
+    const width = imgs[0].width;
+    const height = imgs[0].height;
+
+    if(
+        imgs[1].width !== width ||
+        imgs[1].height !== height
+    ){
+
+        alert("Both images must have the same dimensions.");
+        return;
+
+    }
+
+    // Temporary canvas 1
+    const c1 = document.createElement("canvas");
+    c1.width = width;
+    c1.height = height;
+    const ctx1 = c1.getContext("2d");
+    ctx1.drawImage(imgs[0],0,0);
+
+    // Temporary canvas 2
+    const c2 = document.createElement("canvas");
+    c2.width = width;
+    c2.height = height;
+    const ctx2 = c2.getContext("2d");
+    ctx2.drawImage(imgs[1],0,0);
+
+    const imgData1 = ctx1.getImageData(0,0,width,height);
+    const imgData2 = ctx2.getImageData(0,0,width,height);
+
+    const output = new ImageData(width,height);
+
+    const d1 = imgData1.data;
+    const d2 = imgData2.data;
+    const out = output.data;
+
+    // Merge using MAX
+    for(let i=0;i<d1.length;i+=4){
+
+        out[i]     = Math.max(d1[i],     d2[i]);     // R
+        out[i + 1] = Math.max(d1[i + 1], d2[i + 1]); // G
+        out[i + 2] = Math.max(d1[i + 2], d2[i + 2]); // B
+        out[i + 3] = 255;
+
+    }
+
+    const canvas = document.getElementById("canvas");
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext("2d");
+    ctx.putImageData(output,0,0);
+
+}
+
+function downloadImage(){
+
+    const canvas = document.getElementById("canvas");
+
+    if(canvas.width === 0){
+
+        alert("Generate the merged image first.");
+        return;
+
+    }
+
+    const link = document.createElement("a");
+    link.download = "merged_mask.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+
+}
+
+</script>
+
+</body>
+
+</html>
